@@ -9,8 +9,9 @@
 - 작성자: 조성래 (국무총리실 직원)
 
 ## 현재 구조
-- 아직 기능을 만들기 전, `create-next-app`으로 설치한 기본 상태다. (`app/page.tsx`, `app/layout.tsx` 등)
-- 이전에 만들던 개발 결과물(보도 현황 화면, 국정과제 데이터, 기사 수집·분류 API 등)은 `trash-can/개발단계-백업/`에 옮겨 두었다. 사용자가 확인하고 지울 때까지 보관한다.
+- PLAN.md 작업 1~13 구현 완료, Vercel 배포됨(https://gukjeong-compass.vercel.app). 검증 결과는 `CHECK.md`.
+- `lib/`(수집·분석·규칙·저장·새벽 실행), `app/`(화면·`/api/cron/run`), `scripts/check-*.mts`(오프라인 점검), `scripts/accuracy-*.mts`(정확도 검토표).
+- 이전에 만들던 개발 결과물은 `trash-can/개발단계-백업/`에 옮겨 두었다. 사용자가 확인하고 지울 때까지 보관한다.
 
 ## 기술 스택 (고정)
 - **Next.js로 고정한다.** PRD에 정한 대로 화면과 서버 쪽 코드(API)를 한 프로젝트에서 처리한다.
@@ -46,3 +47,10 @@
 - 커밋 메시지는 **한국어**로, **무엇을 왜 바꿨는지 한 줄**로 적는다.
 - 커밋하기 전에 `.env` 같은 비밀 값 파일이 커밋에 들어가지 않았는지 `git status`, `git diff --cached`로 확인한다.
 - 사용자가 요청할 때만 커밋한다.
+
+## 검증하며 정한 기준 (2026-11-20 PDCA 1바퀴)
+- 코드를 바꾸면 해당 `scripts/check-*.mts` 점검과 `npm run lint`·`npx tsc --noEmit`·`npx next build`를 돌리고, 배포본은 Vercel 로그의 오류(`vercel logs --query 'level:error'`)까지 확인한다. (첫 화면 오류는 로컬 빌드에선 안 보이고 배포 로그에서만 드러났다)
+- 서버 컴포넌트에서 `new Date()`·`Math.random()`을 쓰기 전에 `await connection()`을 먼저 부른다. (Next 16 cacheComponents 의 미리 그리기 규칙)
+- 외부 서비스(AI·검색)의 오류 원문은 공개 화면에 싣지 않고 서버 기록(console)에만 남긴다.
+- 비용이 드는 정기 작업은 동시 실행 잠금, 하루 처리 상한, 끊겼을 때 이어서 살리는 장치를 함께 만든다.
+- 바탕화면 iCloud 동기화가 `.next` 안에 "이름 2" 중복 파일을 만들면 타입 검사가 깨진다. 그때는 `.next`를 `trash-can/`으로 옮기고 다시 빌드한다.

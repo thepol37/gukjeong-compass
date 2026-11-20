@@ -1,0 +1,12 @@
+# Vercel 에 올리지 않을 파일 (비밀 값·로컬 데이터·개발용 도구)
+.env
+.env.*
+!.env.example
+.local-storage
+review
+trash-can
+.bkit
+.claude
+.git
+node_modules
+.next

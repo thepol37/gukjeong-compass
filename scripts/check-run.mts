@@ -13,7 +13,9 @@ import type { BodyResult } from "../lib/collect/body";
 import type { CollectResult } from "../lib/collect/collect";
 import { isAuthorized } from "../lib/run/auth";
 import { budgetFromEnv, DEFAULT_BUDGET_MS } from "../lib/run/defaults";
-import { runUntilBudget, type RunDeps } from "../lib/run/engine";
+import { capCandidates, DEFAULT_MAX_CANDIDATES, runUntilBudget, type RunDeps } from "../lib/run/engine";
+import { maxCandidatesFromEnv } from "../lib/run/defaults";
+import { decideStart, MAX_CHAIN, parseChain, STALE_MS } from "../lib/run/gate";
 import { ReportRepository } from "../lib/storage/reports";
 import { FileStore } from "../lib/storage/textStore";
 import type { ArticleAnalysis, ArticleCandidate } from "../lib/types";
@@ -209,15 +211,28 @@ await check("중간에 오류로 멈춰도 진행 상태가 남아, 다시 하�
     if (out.state === "done") assert.equal(out.report.articles.length, 4);
   }),
 );
-await check("수집이 통째로 실패하면 오류를 던지고, 진행 상태를 만들지 않는다 (다음에 처음부터 다시)", () =>
+await check("수집이 통째로 실패하면 오류를 던지고, 진행 상태는 '수집' 단계로 남아 다음 호출이 수집부터 다시 한다 (처음 시작 시각 유지)", () =>
   withRepo(async (repo) => {
-    const { deps } = makeDeps(repo, 3, {
-      collect: async () => {
-        throw new Error("검색 서비스 장애");
-      },
-    });
+    let broken = true;
+    const { deps, calls, tick } = makeDeps(repo, 3);
+    const realCollect = deps.collect;
+    deps.collect = async (d) => {
+      if (broken) throw new Error("검색 서비스 장애");
+      return realCollect(d);
+    };
     await assert.rejects(runUntilBudget(deps, { date: DATE, budgetMs: 1000 }), /검색 서비스 장애/);
-    assert.equal((await repo.getProgress(DATE)).status, "missing");
+    const p = await repo.getProgress(DATE);
+    assert.equal(p.status === "found" ? p.value.stage : "없음", "수집");
+    const firstStart = p.status === "found" ? p.value.startedAt : "";
+    broken = false;
+    tick(60_000);
+    const out = await runUntilBudget(deps, { date: DATE, budgetMs: 1_000_000 });
+    assert.equal(out.state, "done");
+    if (out.state === "done") {
+      assert.equal(out.report.articles.length, 3);
+      assert.equal(out.report.startedAt, firstStart, "다시 수집해도 처음 시작 시각을 유지해야 한다");
+    }
+    assert.equal(calls.collect, 1, "성공한 수집은 한 번");
   }),
 );
 await check("진행 상태 파일이 깨져 있으면 처음부터 다시 한다", () =>
@@ -339,6 +354,59 @@ await check("보고서에 기사 본문이 저장되지 않는다", () =>
     assert.equal(JSON.stringify(saved).includes("도내 의료격차 해소 방안을 논의했다. 제주도는 지난해"), false, "본문이 통째로 저장됨");
   }),
 );
+
+
+// ===================================================================
+console.log("[하루 분석 상한]");
+await check("후보가 상한보다 많으면 상한만큼만 분석한다 (원문 링크·최근 기사 먼저)", () =>
+  withRepo(async (repo) => {
+    const { deps, calls } = makeDeps(repo, 0, { maxCandidates: 3 }, {
+      candidates: [candidate(1, { urlKind: "google" }), candidate(2), candidate(3), candidate(4), candidate(5)],
+    });
+    const out = await runUntilBudget(deps, { date: DATE, budgetMs: 1_000_000 });
+    assert.equal(out.state, "done");
+    assert.equal(calls.analyzed.length, 3);
+    assert.ok(!calls.analyzed.includes("기사 1"), "구글 중간 링크가 원문보다 먼저 남으면 안 된다");
+    assert.deepEqual(capCandidates([candidate(1)], 5).dropped, 0);
+  }),
+);
+await check("상한 설정값: 기본값이고, 범위를 벗어나면 무시한다", () => {
+  assert.equal(maxCandidatesFromEnv({}), DEFAULT_MAX_CANDIDATES);
+  assert.equal(maxCandidatesFromEnv({ MAX_CANDIDATES: "5" }), DEFAULT_MAX_CANDIDATES);
+  assert.equal(maxCandidatesFromEnv({ MAX_CANDIDATES: "300" }), 300);
+});
+
+console.log("[시작 여부 판단 (동시 실행 막기·멈춘 실행 살리기)]");
+{
+  const NOW = Date.parse("2026-11-20T20:10:00Z");
+  const prog = (minutesAgo: number) => ({
+    status: "found" as const,
+    value: { date: DATE, stage: "분석" as const, startedAt: "2026-11-20T20:00:00Z", updatedAt: new Date(NOW - minutesAgo * 60_000).toISOString(), candidates: [], nextIndex: 0, articles: [], failures: [] },
+  });
+  const missing = { status: "missing" as const };
+  const report = { status: "found" as const, value: {} as never };
+  await check("이어 부르기 횟수: 비면 0, 0 이상 정수만, 음수·글자는 거절", () => {
+    assert.equal(parseChain(null), 0);
+    assert.equal(parseChain("3"), 3);
+    for (const bad of ["-1", "-100", "abc", "1.5", "9999"]) assert.equal(parseChain(bad), null, bad);
+    assert.equal(decideStart({ chain: null, force: false, progress: missing, report: missing, now: NOW }).action, "invalid");
+    assert.equal(decideStart({ chain: MAX_CHAIN, force: false, progress: missing, report: missing, now: NOW }).action, "invalid");
+  });
+  await check("다른 실행이 최근에 진행 상태를 갱신했으면 'running' 으로 거절 (force 여도)", () => {
+    assert.equal(decideStart({ chain: 0, force: false, progress: prog(1), report: missing, now: NOW }).action, "running");
+    assert.equal(decideStart({ chain: 0, force: true, progress: prog(1), report: report, now: NOW }).action, "running");
+  });
+  await check("진행 상태가 오래 멈춰 있으면 다시 시작해 이어 간다 (예비 정기 실행이 끊긴 날을 살림)", () => {
+    assert.equal(decideStart({ chain: 0, force: false, progress: prog(STALE_MS / 60_000 + 1), report: missing, now: NOW }).action, "start");
+  });
+  await check("스스로 이어 부른 요청(chain>0)은 진행 중이어도 진행한다", () => {
+    assert.equal(decideStart({ chain: 2, force: false, progress: prog(0), report: missing, now: NOW }).action, "start");
+  });
+  await check("보고서가 있고 진행 상태가 없으면 'already-done', force 면 다시 시작", () => {
+    assert.equal(decideStart({ chain: 0, force: false, progress: missing, report, now: NOW }).action, "already-done");
+    assert.equal(decideStart({ chain: 0, force: true, progress: missing, report, now: NOW }).action, "start");
+  });
+}
 
 console.log(`\n${passed} 통과, ${failed} 실패`);
 process.exit(failed ? 1 : 0);
