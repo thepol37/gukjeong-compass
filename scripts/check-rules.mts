@@ -259,7 +259,8 @@ check("AI 분석이 실패했거나 없으면 판단 보류 + 경고로 남긴�
     assert.ok(!r.drop);
     if (r.drop) return;
     assert.deepEqual([r.article.stance, r.article.basis], ["판단 보류", "분석 실패"]);
-    assert.ok(r.article.warnings.some((w) => w.startsWith("AI 분석 실패")));
+    assert.ok(r.article.warnings.some((w) => w.startsWith("AI 분석")));
+    assert.ok(!r.article.warnings.join(" ").includes("호출 오류(500)"), "AI 오류 원문이 화면 경고에 들어가면 안 된다");
   }
 });
 check("관련 없음으로 분석된 기사도 목록에 남는다 (번호·요약은 비어 있음)", () => {

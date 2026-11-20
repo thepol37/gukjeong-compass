@@ -65,7 +65,8 @@ export function buildArticle(candidate: ArticleCandidate, body: BodyLike, analys
         reason: "",
         response: "",
         basis: "분석 실패",
-        warnings: [`AI 분석 실패: ${analysis ? analysis.reason : "분석하지 않음"}`, "국정과제 연결은 확인되지 않은 후보입니다."],
+        // AI 서비스의 오류 문구는 공개 화면에 싣지 않는다. 자세한 원인은 서버 기록에만 남긴다. (CHECK.md A-6)
+        warnings: [analysis ? "AI 분석 실패 (잠시 뒤 다시 실행하면 분석될 수 있습니다)" : "AI 분석 안 함", "국정과제 연결은 확인되지 않은 후보입니다."],
       },
     };
   }

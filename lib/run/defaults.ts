@@ -8,7 +8,7 @@ import { naverKeysFromEnv } from "../collect/sources";
 import { ReportRepository } from "../storage/reports";
 import { createStore } from "../storage/textStore";
 import { tasks } from "../tasks";
-import type { RunDeps } from "./engine";
+import { DEFAULT_MAX_CANDIDATES, type RunDeps } from "./engine";
 
 /** 환경 변수를 보고 진짜 부품을 연결한다. 보관함 설정이 잘못되면 오류를 던진다. */
 export function createRunDeps(env: Record<string, string | undefined> = process.env): RunDeps {
@@ -18,6 +18,7 @@ export function createRunDeps(env: Record<string, string | undefined> = process.
     collect: (date) => collectDay(tasks, { date, naver }),
     readBodies,
     analyze: (input) => analyzeArticle(input),
+    maxCandidates: maxCandidatesFromEnv(env),
   };
 }
 
@@ -27,4 +28,10 @@ export const DEFAULT_BUDGET_MS = 200_000;
 export function budgetFromEnv(env: Record<string, string | undefined> = process.env): number {
   const n = Number(env.RUN_BUDGET_MS);
   return Number.isFinite(n) && n >= 10_000 && n <= 280_000 ? n : DEFAULT_BUDGET_MS;
+}
+
+/** 하루 분석 후보 상한. MAX_CANDIDATES 로 바꿀 수 있다. (10~3000, 아니면 기본값) */
+export function maxCandidatesFromEnv(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.MAX_CANDIDATES);
+  return Number.isInteger(n) && n >= 10 && n <= 3000 ? n : DEFAULT_MAX_CANDIDATES;
 }
