@@ -13,7 +13,7 @@ export const ANALYSIS_SCHEMA = {
   required: ["taskNos", "stance", "summary", "reason", "response", "quotes"],
   properties: {
     taskNos: { type: "array", items: { type: "integer" } },
-    stance: { type: "string", enum: ["긍정", "부정", "판단 보류", "관련 없음"] },
+    stance: { type: "string", enum: ["긍정", "부정", "중립", "관련 없음"] },
     summary: { type: "string" },
     reason: { type: "string" },
     response: { type: "string" },
@@ -41,7 +41,7 @@ export const SYSTEM_PROMPT = `당신은 국무총리실 국정과제 담당자�
 [논조: stance] 같은 사건이면 언론사가 달라도 같은 판정이 나와야 하므로, 기사의 서술(평가 표현)을 기준으로 합니다.
 - "긍정": 기사가 해당 정책·사업의 성과, 효과, 목표 달성, 호평을 분명하게 전할 때만 사용합니다.
 - "부정": 기사가 추진 지연·부실·논란·반발·부작용·예산 부족 등 문제를 분명하게 지적할 때 사용합니다.
-- "판단 보류": 정부 발표, 회의·간담회 개최, 발언 전달, 계획 소개처럼 사실 전달 위주이거나, 긍정과 부정이 섞여 있거나, 논조가 분명하지 않을 때 사용합니다. 애매하면 억지로 긍정/부정으로 나누지 말고 반드시 "판단 보류"로 합니다.
+- "중립": 정부 발표, 회의·간담회 개최, 발언 전달, 계획 소개처럼 사실 전달 위주이거나, 긍정과 부정이 섞여 있거나, 논조가 분명하지 않을 때 사용합니다. 애매하면 억지로 긍정/부정으로 나누지 말고 반드시 "중립"으로 합니다.
 
 [요약: summary]
 - 3문장 이내로 씁니다.

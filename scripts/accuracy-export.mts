@@ -65,7 +65,7 @@ await writeFile(out, toReviewCsv(sample), "utf8");
 const by = (s: string) => sample.filter((x) => x.article.stance === s).length;
 console.log(`보고서 ${reports.length}개 (${sorted.join(", ")})`);
 console.log(`본문을 읽고 판정한 기사 ${readable}건 중 ${sample.length}건을 골랐습니다. (본문 확인 안 됨·분석 실패 ${skipped}건은 AI 판정이 없어 제외)`);
-console.log(`  긍정 ${by("긍정")} / 부정 ${by("부정")} / 판단 보류 ${by("판단 보류")} / 관련 없음 ${by("관련 없음")}`);
+console.log(`  긍정 ${by("긍정")} / 부정 ${by("부정")} / 중립 ${by("중립")} / 관련 없음 ${by("관련 없음")}`);
 if (sample.length < 60) console.log("  ※ 표본이 60건보다 적으면 95% 달성 여부를 믿기 어렵습니다. 보고서가 더 쌓이면 다시 내보내세요.");
 console.log(`\n검토표: ${path.relative(process.cwd(), out)}`);
 console.log("엑셀로 열어 '연결 맞음(O/X)'·'판정 맞음(O/X)' 칸을 채운 뒤 저장하고(CSV 형식 유지), 아래로 계산하세요:");

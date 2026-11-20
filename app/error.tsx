@@ -12,14 +12,15 @@ export default function Error({ error, retry }: { error: unknown; retry: () => v
   }, [error]);
 
   return (
-    <section className="rounded-lg border border-foreground/20 p-6">
-      <h1 className="text-lg font-bold">문제가 생겼습니다</h1>
-      <p className="mt-2 text-sm text-foreground/70">
+    <section className="border-t-2 border-foreground py-6">
+      <p className="text-xs font-bold text-accent">오류</p>
+      <h1 className="mt-1 font-serif text-2xl font-bold">문제가 생겼습니다</h1>
+      <p className="mt-2 text-sm text-muted">
         화면을 불러오는 중 오류가 났습니다. 잠시 후 다시 시도해 주세요.
       </p>
       <button
         onClick={() => retry()}
-        className="mt-4 rounded bg-foreground px-4 py-2 text-sm font-medium text-background"
+        className="mt-4 bg-foreground px-4 py-2 text-xs font-bold text-background hover:bg-accent"
       >
         다시 시도
       </button>

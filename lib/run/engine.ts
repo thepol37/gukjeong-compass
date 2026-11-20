@@ -32,8 +32,8 @@ export interface RunDeps {
   maxCandidates?: number;
 }
 
-/** 하루 분석 후보 상한 기본값. 2026-11-20 실측 후보는 282건이었다. (CHECK.md A-4) */
-export const DEFAULT_MAX_CANDIDATES = 500;
+/** 하루 분석 후보 상한 기본값. 2026-11-20 실측 후보는 282건 → 세부 항목 검색을 더한 뒤 약 570건. (CHECK.md A-4) */
+export const DEFAULT_MAX_CANDIDATES = 800;
 
 /**
  * 후보가 상한보다 많으면 줄인다. 본문을 읽을 수 있는 언론사 원문 링크를 먼저, 그다음 최근 기사 순으로 남긴다.

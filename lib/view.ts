@@ -2,14 +2,14 @@
 // 외부 서비스에 의존하지 않는 순수 코드다.
 //
 // 보여 주는 규칙 (숫자 카드와 어긋나지 않게)
-//   - 과제별 묶음에는 "본문을 읽고 연결이 확인된" 기사만 넣는다. 한 기사가 여러 과제에 걸리면 각 과제에 모두 나온다.
-//   - 본문을 못 읽었거나 분석이 실패한 기사는 연결이 확인되지 않았으므로 따로 "확인 안 된 기사"에 둔다.
-//   - "관련 없음" 기사는 과제가 없으므로 따로 둔다.
+//   - 화면에는 긍정·부정·중립 3가지만 보여 준다. (2026-11-20 사용자 결정)
+//   - 과제별 묶음에는 "본문을 읽고 국정과제 연결이 확인된" 기사만 넣는다. 한 기사가 여러 과제에 걸리면 각 과제에 모두 나온다.
+//   - 본문을 못 읽었거나 AI 분석이 실패한 기사(판정 없음)와 "관련 없음" 기사는 화면에 보이지 않는다. (저장 데이터에는 남는다)
 
 import { taskByNo } from "./tasks";
-import type { Article, Stance } from "./types";
+import type { Article } from "./types";
 
-export const FILTERS = ["전체", "긍정", "부정", "판단 보류", "관련 없음", "확인 안 됨"] as const;
+export const FILTERS = ["전체", "긍정", "부정", "중립"] as const;
 export type Filter = (typeof FILTERS)[number];
 export const SORTS = ["negative", "count", "no"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -25,32 +25,18 @@ export interface TaskGroup {
   negativeCount: number;
 }
 
-export interface ReportView {
-  /** 과제별 묶음 (정렬 적용됨) */
-  groups: TaskGroup[];
-  /** 관련 없음 기사 (필터가 "관련 없음"일 때만 채운다) */
-  unrelated: Article[];
-  /** 연결이 확인되지 않은 기사 (필터가 "전체" 또는 "확인 안 됨"일 때만 채운다) */
-  unverified: Article[];
-}
+/** 화면에 보여 줄 기사인지: 본문을 읽고 판정했고, 긍정·부정·중립 중 하나 */
+export const isShown = (a: Article) => a.basis === "본문" && a.stance !== "관련 없음";
 
-const isVerified = (a: Article) => a.basis === "본문";
-
-/** 필터·정렬을 적용해 화면용 묶음을 만든다. 기사는 게시 시각이 최근인 순서를 유지한다. */
-export function buildView(articles: Article[], filter: Filter, sort: Sort): ReportView {
-  const byTime = [...articles].sort((a, b) => +new Date(b.publishedAt) - +new Date(a.publishedAt));
-  const verified = byTime.filter(isVerified);
-  const stanceOf = (s: Stance) => verified.filter((a) => a.stance === s);
-
-  const unrelated = filter === "관련 없음" ? stanceOf("관련 없음") : [];
-  const unverified = filter === "전체" || filter === "확인 안 됨" ? byTime.filter((a) => !isVerified(a)) : [];
-
-  let linked: Article[] = [];
-  if (filter === "전체") linked = verified.filter((a) => a.stance !== "관련 없음");
-  else if (filter === "긍정" || filter === "부정" || filter === "판단 보류") linked = stanceOf(filter);
+/** 필터·정렬을 적용해 과제별 묶음을 만든다. 기사는 게시 시각이 최근인 순서를 유지한다. */
+export function buildView(articles: Article[], filter: Filter, sort: Sort): TaskGroup[] {
+  const shown = [...articles]
+    .sort((a, b) => +new Date(b.publishedAt) - +new Date(a.publishedAt))
+    .filter(isShown)
+    .filter((a) => filter === "전체" || a.stance === filter);
 
   const map = new Map<number, Article[]>();
-  for (const a of linked) for (const no of a.taskNos) map.set(no, [...(map.get(no) ?? []), a]);
+  for (const a of shown) for (const no of a.taskNos) map.set(no, [...(map.get(no) ?? []), a]);
   const groups: TaskGroup[] = Array.from(map, ([taskNo, list]) => ({
     taskNo,
     title: taskByNo.get(taskNo)?.title ?? "(알 수 없는 국정과제)",
@@ -63,5 +49,5 @@ export function buildView(articles: Article[], filter: Filter, sort: Sort): Repo
     if (sort === "count") return b.articles.length - a.articles.length || a.taskNo - b.taskNo;
     return a.taskNo - b.taskNo;
   });
-  return { groups, unrelated, unverified };
+  return groups;
 }

@@ -31,9 +31,9 @@ async function load(date: string): Promise<ReadResult<DailyReport> | { status: "
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div role="status" className="mt-6 rounded-lg border border-dashed border-foreground/25 p-6 text-sm">
-      <p className="font-semibold">{title}</p>
-      <p className="mt-1 text-foreground/70">{children}</p>
+    <div role="status" className="border-t-2 border-foreground py-6">
+      <p className="font-serif text-xl font-bold">{title}</p>
+      <p className="mt-2 text-sm text-muted">{children}</p>
     </div>
   );
 }
@@ -44,21 +44,22 @@ function Running({ progress: p }: { progress: RunProgress }) {
   const total = p.candidates.length;
   const pct = total ? Math.round((p.nextIndex / total) * 100) : 0;
   return (
-    <div role="status" className="mt-6 rounded-lg border border-amber-500/50 p-6 text-sm">
-      <p className="font-semibold text-amber-700 dark:text-amber-400">● 새벽 자동 처리 중입니다 (시작 {kst(p.startedAt)})</p>
+    <div role="status" className="border-t-2 border-foreground py-6 text-sm">
+      <p className="text-xs font-bold text-accent">처리 중 · 시작 {kst(p.startedAt)}</p>
+      <p className="mt-1 font-serif text-xl font-bold">새벽 자동 처리가 진행 중입니다</p>
       {p.stage === "수집" ? (
-        <p className="mt-1 text-foreground/70">123대 국정과제별로 기사를 모으고 있습니다.</p>
+        <p className="mt-2 text-muted">123대 국정과제별로 기사를 모으고 있습니다.</p>
       ) : (
         <>
-          <p className="mt-1 text-foreground/70">
+          <p className="mt-2 text-muted">
             기사 {total.toLocaleString("ko-KR")}건 중 {p.nextIndex.toLocaleString("ko-KR")}건 분석 ({pct}%) · 마지막 갱신 {kst(p.updatedAt)}
           </p>
-          <div className="mt-3 h-2 w-full overflow-hidden rounded bg-foreground/10" aria-hidden="true">
-            <div className="h-full bg-amber-500" style={{ width: `${pct}%` }} />
+          <div className="mt-3 h-1.5 w-full overflow-hidden bg-rule" aria-hidden="true">
+            <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
           </div>
         </>
       )}
-      <p className="mt-3 text-xs text-foreground/60">끝나면 이 화면을 새로 고침하면 결과가 보입니다.</p>
+      <p className="mt-3 text-xs text-muted">끝나면 이 화면을 새로 고침하면 결과가 보입니다.</p>
     </div>
   );
 }
@@ -89,11 +90,9 @@ async function ReportView({ searchParams }: { searchParams: PageProps<"/">["sear
     return (
       <>
         <ReportHeader date={date} report={report} />
-        <div className="mt-5">
-          <StatCards counts={report.counts} />
-        </div>
+        <StatCards counts={report.counts} />
         {report.failures.length > 0 && (
-          <p className="mt-3 text-sm text-amber-700 dark:text-amber-400">
+          <p className="mt-3 text-xs text-accent">
             일부 국정과제({report.failures.length}개)는 검색에 실패해 이 보고서에 빠졌을 수 있습니다.
           </p>
         )}
@@ -120,9 +119,7 @@ async function ReportView({ searchParams }: { searchParams: PageProps<"/">["sear
 export default function Home(props: PageProps<"/">) {
   return (
     <section>
-      <h1 className="text-xl font-bold">보도 현황</h1>
-      <p className="mt-1 mb-5 text-sm text-foreground/70">국무총리실 국정과제 담당자용 · 이재명정부 123대 국정과제 기준</p>
-      <Suspense fallback={<p className="text-sm text-foreground/70">불러오는 중…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted">불러오는 중…</p>}>
         <ReportView searchParams={props.searchParams} />
       </Suspense>
     </section>

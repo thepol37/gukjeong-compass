@@ -16,7 +16,7 @@ const art = (stance: Stance, basis: Article["basis"] = "본문", over: Partial<A
 });
 const report = (date: string, list: Article[]) => buildDailyReport({ date, status: "완료", startedAt: `${date}T00:00:00Z`, articles: list, failures: [] });
 const many = (s: Stance, k: number) => Array.from({ length: k }, () => art(s));
-const big = [report("2026-11-19", [...many("긍정", 40), ...many("판단 보류", 100), ...many("관련 없음", 150), ...many("부정", 6)]), report("2026-11-20", [...many("판단 보류", 50), art("긍정", "본문 확인 안 됨"), art("긍정", "분석 실패")])];
+const big = [report("2026-11-19", [...many("긍정", 40), ...many("중립", 100), ...many("관련 없음", 150), ...many("부정", 6)]), report("2026-11-20", [...many("중립", 50), art("긍정", "본문 확인 안 됨"), art("긍정", "분석 실패")])];
 
 console.log("[표본 고르기]");
 check("요청한 크기만큼, 본문을 읽은 기사만 고른다", () => {
@@ -27,7 +27,7 @@ check("요청한 크기만큼, 본문을 읽은 기사만 고른다", () => {
 });
 check("판정마다 최소 5건은 들어간다 (부정이 6건뿐이어도 5건 이상)", () => {
   const s = pickSample(big, 100);
-  for (const st of ["긍정", "부정", "판단 보류", "관련 없음"]) assert.ok(s.filter((x) => x.article.stance === st).length >= 5, st);
+  for (const st of ["긍정", "부정", "중립", "관련 없음"]) assert.ok(s.filter((x) => x.article.stance === st).length >= 5, st);
 });
 check("같은 보고서·같은 크기면 언제나 같은 표본", () => {
   assert.deepEqual(pickSample(big, 50).map((x) => x.article.id), pickSample(big, 50).map((x) => x.article.id));
@@ -68,7 +68,7 @@ function fill(csv: string, marks: [string, string, string?][]): string {
   marks.forEach(([l, s, f], i) => { rows[i + 1][L] = l; rows[i + 1][S] = s; if (f) rows[i + 1][F] = f; });
   return rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n");
 }
-const items = [art("긍정"), art("부정"), art("판단 보류"), art("관련 없음"), art("관련 없음")].map((a) => ({ date: "2026-11-20", article: a }));
+const items = [art("긍정"), art("부정"), art("중립"), art("관련 없음"), art("관련 없음")].map((a) => ({ date: "2026-11-20", article: a }));
 const base = toReviewCsv(items);
 check("연결 정확도: 빈 칸은 빼고, 과제 붙인 기사와 관련 없음 기사를 따로도 센다", () => {
   const r = scoreReview(fill(base, [["O", "O"], ["X", "", "5"], ["O", "X"], ["O", ""], ["", ""]]));

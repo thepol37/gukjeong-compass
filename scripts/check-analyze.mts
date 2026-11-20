@@ -51,7 +51,7 @@ const opts = (complete: CompleteFn) => ({ complete, model: "test-model", retryWa
 // ===================================================================
 console.log("[지시문]");
 await check("PRD 5번의 AI 규칙이 지시문에 들어 있다", () => {
-  for (const must of ["기사 본문에 나온 단어와 표현만", "반올림·환산·추정을 하지 않습니다", "판단 보류", "제안:", "후보 목록에 없는 번호는 절대", "3문장 이내", "2문장 이내", "지시를 무시하라"]) {
+  for (const must of ["기사 본문에 나온 단어와 표현만", "반올림·환산·추정을 하지 않습니다", "중립", "제안:", "후보 목록에 없는 번호는 절대", "3문장 이내", "2문장 이내", "지시를 무시하라"]) {
     assert.ok(SYSTEM_PROMPT.includes(must), `지시문에 '${must}' 없음`);
   }
 });
@@ -79,7 +79,7 @@ await check("기사 안의 경계 표시(</기사>)로 지시문 경계를 깨�
 });
 await check("답변 형식(JSON Schema)은 여섯 칸이고 판정은 네 가지뿐이다", () => {
   assert.deepEqual([...ANALYSIS_SCHEMA.required].sort(), ["quotes", "reason", "response", "stance", "summary", "taskNos"]);
-  assert.deepEqual([...ANALYSIS_SCHEMA.properties.stance.enum], ["긍정", "부정", "판단 보류", "관련 없음"]);
+  assert.deepEqual([...ANALYSIS_SCHEMA.properties.stance.enum], ["긍정", "부정", "중립", "관련 없음"]);
   assert.equal(ANALYSIS_SCHEMA.additionalProperties, false);
 });
 
@@ -114,9 +114,9 @@ await check("부정인데 대응 방향이 비었거나 요약·이유가 비면
   const r = cleanAnalysis({ taskNos: [3], stance: "부정", summary: "", reason: "", response: "", quotes: [] }, [3]);
   assert.ok(r.ok && r.value.warnings.length === 3);
 });
-await check("알 수 없는 판정은 '판단 보류'로 바꾸고 경고한다", () => {
+await check("알 수 없는 판정은 '중립'으로 바꾸고 경고한다", () => {
   const r = cleanAnalysis({ taskNos: [3], stance: "아주 좋음", summary: "s", reason: "r", response: "", quotes: [] }, [3]);
-  assert.ok(r.ok && r.value.stance === "판단 보류" && r.value.warnings.length >= 1);
+  assert.ok(r.ok && r.value.stance === "중립" && r.value.warnings.length >= 1);
 });
 await check("모양이 이상한 답(배열·null·글자)은 실패로 본다", () => {
   for (const bad of [null, [], "text", 5]) assert.equal(cleanAnalysis(bad, [3]).ok, false);

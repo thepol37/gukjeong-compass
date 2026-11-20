@@ -2,8 +2,8 @@
 // 보고서에 들어갈 기사 한 건(Article)으로 조립한다.
 //
 // 실패해도 기사를 빠뜨리지 않는다:
-//   - 본문을 못 읽은 기사   → AI 판정 없이 "판단 보류" + basis "본문 확인 안 됨"
-//   - AI 분석이 실패한 기사 → "판단 보류" + basis "분석 실패" + 경고
+//   - 본문을 못 읽은 기사   → AI 판정 없이 "중립" + basis "본문 확인 안 됨"
+//   - AI 분석이 실패한 기사 → "중립" + basis "분석 실패" + 경고
 //   - 링크가 없는 기사      → 목록에서 제외 (PRD 5번)
 // 외부 서비스에 의존하지 않는 순수 코드다. 본문은 검사에만 쓰고 결과에 담지 않는다. (PRD 7번)
 
@@ -34,7 +34,7 @@ export function buildArticle(candidate: ArticleCandidate, body: BodyLike, analys
     publishedAt: candidate.publishedAt,
   };
 
-  // 본문을 못 읽은 기사: AI 로 판정하지 않고 "판단 보류"로 둔다. 과제 연결은 확인되지 않은 후보다.
+  // 본문을 못 읽은 기사: AI 로 판정하지 않고 "중립"으로 둔다. 과제 연결은 확인되지 않은 후보다.
   if (!body.ok) {
     return {
       drop: false,
@@ -42,7 +42,7 @@ export function buildArticle(candidate: ArticleCandidate, body: BodyLike, analys
       article: {
         ...base,
         taskNos: candidate.taskNos,
-        stance: "판단 보류",
+        stance: "중립",
         summary: "",
         reason: "",
         response: "",
@@ -60,7 +60,7 @@ export function buildArticle(candidate: ArticleCandidate, body: BodyLike, analys
       article: {
         ...base,
         taskNos: candidate.taskNos,
-        stance: "판단 보류",
+        stance: "중립",
         summary: "",
         reason: "",
         response: "",

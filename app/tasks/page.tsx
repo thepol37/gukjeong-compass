@@ -8,14 +8,14 @@ import { tasks } from "@/lib/tasks";
 
 export const metadata = { title: "123대 국정과제 · 국정나침반" };
 
-const chip = (active: boolean) =>
-  `rounded-full border px-3 py-1 text-sm ${active ? "border-foreground bg-foreground text-background" : "border-foreground/25 hover:bg-foreground/5"}`;
+/** 국정목표 탭: 고른 것은 빨간 밑줄 */
+const tab = (active: boolean) => `border-b-2 pb-0.5 ${active ? "border-accent" : "border-transparent text-muted hover:text-foreground"}`;
 
 function Section({ label, text }: { label: string; text: string }) {
   return (
     <div>
-      <h4 className="text-sm font-semibold">{label}</h4>
-      <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-foreground/85">{text}</p>
+      <h4 className="text-xs font-bold text-accent">{label}</h4>
+      <p className="mt-1 text-sm leading-relaxed whitespace-pre-line">{text}</p>
     </div>
   );
 }
@@ -34,52 +34,55 @@ async function TaskBrowser({ searchParams }: { searchParams: PageProps<"/tasks">
 
   return (
     <>
-      <form action="/tasks" role="search" className="flex flex-wrap items-center gap-2">
+      <form action="/tasks" role="search" className="flex flex-wrap items-center gap-3 border-t-2 border-foreground pt-4">
         <label htmlFor="q" className="sr-only">
           국정과제 검색
         </label>
-        <input id="q" name="q" defaultValue={q} placeholder="번호·제목·부처로 검색 (예: 검찰, 3, 국조실)" className="min-w-0 flex-1 rounded border border-foreground/20 bg-background px-3 py-2 text-sm" />
+        <input id="q" name="q" defaultValue={q} placeholder="번호·제목·부처로 검색 (예: 검찰, 3, 국조실)" className="min-w-0 flex-1 border-b border-foreground bg-transparent px-1 py-2 text-base placeholder:text-muted focus:border-accent focus:outline-none" />
         {goalNo && <input type="hidden" name="goal" value={goalNo} />}
-        <button type="submit" className="rounded bg-foreground px-4 py-2 text-sm text-background">
+        <button type="submit" className="bg-foreground px-4 py-2 text-xs font-bold text-background hover:bg-accent">
           검색
         </button>
         {(q || goalNo) && (
-          <Link href="/tasks" className="text-sm text-foreground/70 underline underline-offset-4">
+          <Link href="/tasks" className="text-xs text-muted underline underline-offset-4 hover:text-accent">
             초기화
           </Link>
         )}
       </form>
 
-      <nav aria-label="국정목표" className="mt-3 flex flex-wrap gap-2">
-        <Link href={link()} className={chip(!goalNo)} aria-current={!goalNo ? "true" : undefined}>
+      <nav aria-label="국정목표" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm font-bold">
+        <Link href={link()} className={tab(!goalNo)} aria-current={!goalNo ? "true" : undefined}>
           전체
         </Link>
         {GOALS.map((g) => (
-          <Link key={g.no} href={link(g.no)} className={chip(goalNo === g.no)} aria-current={goalNo === g.no ? "true" : undefined}>
+          <Link key={g.no} href={link(g.no)} className={tab(goalNo === g.no)} aria-current={goalNo === g.no ? "true" : undefined}>
             {g.no}. {g.name}
           </Link>
         ))}
       </nav>
 
-      <p className="mt-4 text-sm text-foreground/70" role="status">
+      <p className="mt-6 border-b border-rule pb-2 text-xs text-muted" role="status">
         {list.length === tasks.length ? `전체 ${tasks.length}개 과제` : `${tasks.length}개 중 ${list.length}개 과제`}
       </p>
 
       {list.length === 0 ? (
-        <p className="mt-4 rounded-lg border border-dashed border-foreground/25 p-6 text-sm text-foreground/70">검색 결과가 없습니다. 검색어를 줄이거나 국정목표를 바꿔 보세요.</p>
+        <p className="py-8 text-sm text-muted">검색 결과가 없습니다. 검색어를 줄이거나 국정목표를 바꿔 보세요.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
+        <ul>
           {list.map((t) => (
             <li key={t.no}>
-              <details className="rounded-lg border border-foreground/20">
-                <summary className="cursor-pointer select-none p-3">
-                  <span className="font-semibold tabular-nums">국정{t.no}</span> <span className="font-medium">{t.title}</span>
-                  <span className="ml-2 text-sm text-foreground/60">
-                    {t.dept} · {t.goalNo}. {t.goal}
-                  </span>
+              <details className="border-b border-rule">
+                <summary className="flex cursor-pointer items-start gap-3 py-4 select-none">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-accent">
+                      국정{t.no} <span className="font-normal text-muted">· {t.dept}</span>
+                    </p>
+                    <h3 className="font-serif text-lg leading-snug font-bold">{t.title}</h3>
+                  </div>
+                  <span className="toggle w-5 shrink-0 pt-3 text-center text-lg text-muted" aria-hidden="true" />
                 </summary>
-                <div className="space-y-4 border-t border-foreground/10 p-4">
-                  <p className="text-xs text-foreground/60">
+                <div className="space-y-4 pb-6 sm:pl-6">
+                  <p className="text-xs text-muted">
                     {t.goal} › {t.strategy}
                   </p>
                   <Section label="과제목표" text={t.objectives} />
@@ -98,9 +101,10 @@ async function TaskBrowser({ searchParams }: { searchParams: PageProps<"/tasks">
 export default function TasksPage(props: PageProps<"/tasks">) {
   return (
     <section>
-      <h1 className="text-xl font-bold">이재명정부 123대 국정과제</h1>
-      <p className="mt-1 mb-5 text-sm text-foreground/70">국정과제 공개본 기준입니다. 번호를 누르면 과제목표·주요내용·기대효과를 볼 수 있습니다.</p>
-      <Suspense fallback={<p className="text-sm text-foreground/70">불러오는 중…</p>}>
+      <p className="text-xs font-bold text-accent">국정과제</p>
+      <h1 className="mt-1 font-serif text-3xl leading-tight font-black sm:text-4xl">이재명정부 123대 국정과제</h1>
+      <p className="mt-2 mb-6 text-sm text-muted">국정과제 공개본 기준입니다. 과제를 누르면 과제목표·주요내용·기대효과를 볼 수 있습니다.</p>
+      <Suspense fallback={<p className="text-sm text-muted">불러오는 중…</p>}>
         <TaskBrowser searchParams={props.searchParams} />
       </Suspense>
     </section>

@@ -1,26 +1,68 @@
 @import "tailwindcss";
 
+/*
+ * 디자인 기준 (The Economist 의 편집 디자인을 참고 — 로고·이름 같은 브랜드는 따라 하지 않는다)
+ *   - 흰 바탕, 거의 검은 글자, 빨간 강조색 하나
+ *   - 제목은 신문 같은 세리프(명조) 글꼴, 본문·메뉴는 산세리프(고딕)
+ *   - 상자 대신 가는 구분선과 굵은 검은 윗줄로 영역을 나눈다
+ *   - 기사 위에 빨간 작은 제목(소제목)을 붙인다
+ */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #121212;
+  --muted: #5c5c5c;
+  --rule: #d9d9d9;
+  --accent: #e3120b; /* 강조 빨강 */
+  --positive: #006ba2; /* 긍정: 짙은 파랑 */
+  --negative: #e3120b; /* 부정: 강조 빨강 */
+  --neutral: #758d99; /* 중립: 회청색 */
+  --wash: #f5f4ef; /* 아주 옅은 바탕(대응 방향 상자 등) */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121212;
+    --foreground: #ececec;
+    --muted: #a3a3a3;
+    --rule: #333333;
+    --accent: #ff4b3e;
+    --positive: #4fa3d6;
+    --negative: #ff4b3e;
+    --neutral: #9fb4be;
+    --wash: #1c1c1c;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-neutral: var(--neutral);
+  --color-wash: var(--wash);
+  --font-sans: var(--font-sans-kr), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-serif: var(--font-serif-kr), "AppleMyungjo", "Batang", serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* <details> 의 기본 삼각형 대신 직접 그린 표시를 쓴다 */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+details > summary .toggle::before {
+  content: "+";
+}
+details[open] > summary .toggle::before {
+  content: "−";
 }

@@ -30,7 +30,7 @@ async function check(name: string, fn: () => void | Promise<void>) {
 // ---------- 시험용 데이터 ----------
 const article = (o: Partial<Article> = {}): Article => ({
   id: "a1", title: "시험 기사", url: "https://news.example/a/1", source: "news.example", publishedAt: "2026-11-20T01:00:00.000Z",
-  taskNos: [84], stance: "판단 보류", summary: "요약입니다.", reason: "이유입니다.", response: "", basis: "본문", warnings: [], ...o,
+  taskNos: [84], stance: "중립", summary: "요약입니다.", reason: "이유입니다.", response: "", basis: "본문", warnings: [], ...o,
 });
 const report = (date = "2026-11-20", articles: Article[] = [article()]): DailyReport =>
   buildDailyReport({ date, status: "완료", startedAt: `${date}T18:00:00.000Z`, completedAt: `${date}T19:00:00.000Z`, articles, failures: [{ taskNo: 5, reason: "검색 실패" }] });
@@ -183,10 +183,10 @@ await check("관련 보도는 연결이 확인된 기사만, 확인 안 된 기�
     article({ id: "1", stance: "긍정" }),
     article({ id: "2", stance: "긍정" }),
     article({ id: "3", stance: "부정" }),
-    article({ id: "4", stance: "판단 보류" }),
+    article({ id: "4", stance: "중립" }),
     article({ id: "5", stance: "관련 없음", taskNos: [] }),
-    article({ id: "6", stance: "판단 보류", basis: "본문 확인 안 됨" }),
-    article({ id: "7", stance: "판단 보류", basis: "분석 실패" }),
+    article({ id: "6", stance: "중립", basis: "본문 확인 안 됨" }),
+    article({ id: "7", stance: "중립", basis: "분석 실패" }),
   ];
   assert.deepEqual(computeCounts(list), { related: 4, positive: 2, negative: 1, hold: 1, unverified: 2 });
   assert.deepEqual(computeCounts([]), { related: 0, positive: 0, negative: 0, hold: 0, unverified: 0 });

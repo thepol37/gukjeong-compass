@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildQuery, keywordsOf, titleHasKeyword } from "../lib/collect/keywords";
+import { buildQuery, keywordsOf, subItemsOf, titleHasKeyword, titleMatchesSubItem } from "../lib/collect/keywords";
 import { isSameArticle, normalizeTitle, similarity } from "../lib/collect/dedupe";
 import { cleanText, fetchNaverNews, naverKeysFromEnv } from "../lib/collect/sources";
 import { kstDate } from "../lib/collect/collect";
@@ -143,5 +143,24 @@ try {
 } finally {
   globalThis.fetch = realFetch;
 }
+console.log("[세부 항목 검색]");
+check("123개 과제 모두 주요내용에서 세부 항목을 2개 이상 뽑는다", () => {
+  const counts = tasks.map((t) => subItemsOf(t.contents).length);
+  assert.ok(counts.every((n) => n >= 2), `2개 미만: ${tasks.filter((t) => subItemsOf(t.contents).length < 2).map((t) => t.no).join(",")}`);
+});
+check("세부 항목 이름 예: 3번 과제 → 수사·기소 분리, 탈검찰화, 공수처", () => {
+  const items = subItemsOf(tasks.find((t) => t.no === 3)!.contents);
+  assert.equal(items.length, 3);
+  assert.ok(items.some((x) => x.includes("공수처")));
+});
+check("낫표(「」) 안의 말도 핵심어로 뽑는다", () => {
+  assert.ok(keywordsOf("(가칭)「한반도 평화경제 미래비전」 마련").includes("평화경제"));
+});
+check("세부 항목 거름망: 핵심어 2개 이상이거나 네 글자 이상 핵심어가 있어야 통과", () => {
+  assert.equal(titleMatchesSubItem("평화경제특구 지정 법안 통과", ["평화경제특구"]), true);
+  assert.equal(titleMatchesSubItem("공공의료 인력 양성 계획 발표", ["공공의료", "인력"]), true);
+  assert.equal(titleMatchesSubItem("경찰, 보이스피싱 수사 착수", ["수사", "기소"]), false, "흔한 짧은 말 하나만으로는 통과 못함");
+});
+
 console.log(`\n통과 ${passed}건, 실패 ${failed}건`);
 process.exit(failed === 0 ? 0 : 1);

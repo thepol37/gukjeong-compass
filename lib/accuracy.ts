@@ -47,7 +47,7 @@ function shuffle<T>(list: T[], rand: () => number): T[] {
   return out;
 }
 
-const STANCES: readonly Stance[] = ["긍정", "부정", "판단 보류", "관련 없음"];
+const STANCES: readonly Stance[] = ["긍정", "부정", "중립", "관련 없음"];
 
 /**
  * 보고서들에서 표본을 고른다.
@@ -108,6 +108,7 @@ export const COLUMNS = [
   "AI 요약",
   "AI 판단 이유",
   "AI 대응 방향",
+  "자동 검사 메모",
   "연결 맞음(O/X)",
   "올바른 과제 번호",
   "판정 맞음(O/X)",
@@ -153,6 +154,7 @@ export function toReviewCsv(items: SampleItem[]): string {
       a.summary,
       a.reason,
       a.response,
+      a.warnings.join(" / "),
       "",
       "",
       "",
@@ -245,7 +247,7 @@ export interface AccuracyResult {
   linkLinked: Rate;
   /** 그중 AI 가 "관련 없음"으로 둔 기사만 (놓친 경우를 본다) */
   linkUnrelated: Rate;
-  /** 판정(긍정·부정·판단 보류) 정확도. 과제를 붙인 기사 중 "판정 맞음" 칸을 채운 것만 */
+  /** 판정(긍정·부정·중립) 정확도. 과제를 붙인 기사 중 "판정 맞음" 칸을 채운 것만 */
   stance: Rate;
   /** 판정별 연결 정확도 */
   byStance: Record<Stance, Rate>;
@@ -284,7 +286,9 @@ export function scoreReview(csvText: string): AccuracyResult {
 
   for (const r of body) {
     const no = r[iNo] ?? "?";
-    const aiStance = (r[iStance] ?? "").trim() as Stance;
+    const rawStance = (r[iStance] ?? "").trim();
+    // 예전 검토표의 "판단 보류"는 지금의 "중립"이다.
+    const aiStance = (rawStance === "판단 보류" ? "중립" : rawStance) as Stance;
     if (!STANCES.includes(aiStance)) {
       problems.push(`순번 ${no}: AI 판정 칸을 알 수 없음 (${aiStance.slice(0, 10)})`);
       continue;

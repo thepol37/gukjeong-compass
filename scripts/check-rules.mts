@@ -35,7 +35,7 @@ const BODY = [
 
 const analysis = (o: Partial<ArticleAnalysis> = {}): ArticleAnalysis => ({
   taskNos: [84],
-  stance: "판단 보류",
+  stance: "중립",
   summary: "정은경 장관이 제주도를 찾아 지역 간담회를 열었다. 참석자 30여명은 의료격차 해소 방안을 논의했다.",
   reason: "복지부가 간담회를 개최해 필수의료 안전망 강화를 논의했다고 보도했다.",
   response: "",
@@ -173,18 +173,18 @@ check("본문에 없는 근거 문장은 뺀다", () => {
   const r = ok(analysis({ quotes: ["참석자 30여명은 필수의료 안전망 강화와 도내 의료격차 해소 방안을 논의했다.", "이 문장은 본문에 없는 지어낸 근거 문장입니다."] }));
   assert.equal(r.analysis.quotes.length, 1);
 });
-check("근거를 하나도 확인할 수 없으면 긍정·부정을 '판단 보류'로 바꾼다", () => {
+check("근거를 하나도 확인할 수 없으면 긍정·부정을 '중립'으로 바꾼다", () => {
   const pos = ok(analysis({ stance: "긍정", quotes: ["본문에 없는 지어낸 근거 문장입니다 정말로."] }));
-  assert.equal(pos.analysis.stance, "판단 보류");
+  assert.equal(pos.analysis.stance, "중립");
   const neg = ok(analysis({ stance: "부정", response: "제안: 보완이 필요합니다.", quotes: [] }));
-  assert.equal(neg.analysis.stance, "판단 보류");
+  assert.equal(neg.analysis.stance, "중립");
   assert.equal(neg.analysis.response, "");
 });
 check("근거가 확인되면 긍정·부정 판정을 그대로 둔다", () => {
   const r = ok(analysis({ stance: "긍정" }));
   assert.equal(r.analysis.stance, "긍정");
 });
-check("판단 보류는 근거가 없어도 그대로 둔다", () => assert.equal(ok(analysis({ stance: "판단 보류", quotes: [] })).analysis.stance, "판단 보류"));
+check("중립은 근거가 없어도 그대로 둔다", () => assert.equal(ok(analysis({ stance: "중립", quotes: [] })).analysis.stance, "중립"));
 
 console.log("[대응 방향]");
 check("부정일 때만 남고 '제안:'이 한 번만 맨 앞에 붙는다", () => {
@@ -221,10 +221,10 @@ check("입력 데이터를 바꾸지 않는다", () => {
   ok(a);
   assert.deepEqual(a, copy);
 });
-check("본문이 비어 있으면 숫자·근거를 확인할 수 없으니 요약이 비고 긍정·부정은 판단 보류가 된다", () => {
+check("본문이 비어 있으면 숫자·근거를 확인할 수 없으니 요약이 비고 긍정·부정은 중립이 된다", () => {
   const r = ok(analysis({ stance: "긍정" }), undefined, "");
   assert.equal(r.analysis.summary, "");
-  assert.equal(r.analysis.stance, "판단 보류");
+  assert.equal(r.analysis.stance, "중립");
 });
 
 // ===================================================================
@@ -237,7 +237,7 @@ check("정상: 규칙 검사를 거친 Article 이 된다 (basis 본문)", () =>
   const r = buildArticle(cand, { ok: true, text: BODY }, { ok: true, result: analysis() });
   assert.ok(!r.drop);
   if (r.drop) return;
-  assert.deepEqual([r.article.id, r.article.url, r.article.basis, r.article.stance], ["abc123", cand.url, "본문", "판단 보류"]);
+  assert.deepEqual([r.article.id, r.article.url, r.article.basis, r.article.stance], ["abc123", cand.url, "본문", "중립"]);
   assert.deepEqual(r.article.taskNos, [84]);
   assert.ok(r.article.summary.length > 0);
 });
@@ -245,20 +245,20 @@ check("링크가 없으면 다른 게 다 정상이어도 제외한다", () => {
   const r = buildArticle({ ...cand, url: "" }, { ok: true, text: BODY }, { ok: true, result: analysis() });
   assert.ok(r.drop);
 });
-check("본문을 못 읽은 기사: AI 판정 없이 판단 보류 + 본문 확인 안 됨 (후보 과제는 확인 전)", () => {
+check("본문을 못 읽은 기사: AI 판정 없이 중립 + 본문 확인 안 됨 (후보 과제는 확인 전)", () => {
   const r = buildArticle(cand, { ok: false, reason: "사이트가 로봇 접근을 금지함(robots.txt)" });
   assert.ok(!r.drop);
   if (r.drop) return;
-  assert.deepEqual([r.article.stance, r.article.basis, r.article.summary, r.article.url], ["판단 보류", "본문 확인 안 됨", "", cand.url]);
+  assert.deepEqual([r.article.stance, r.article.basis, r.article.summary, r.article.url], ["중립", "본문 확인 안 됨", "", cand.url]);
   assert.deepEqual(r.article.taskNos, [84, 85]);
   assert.ok(r.article.warnings.some((w) => w.includes("robots.txt")) && r.article.warnings.some((w) => w.includes("확인되지 않은 후보")));
 });
-check("AI 분석이 실패했거나 없으면 판단 보류 + 경고로 남긴다 (기사를 빠뜨리지 않는다)", () => {
+check("AI 분석이 실패했거나 없으면 중립 + 경고로 남긴다 (기사를 빠뜨리지 않는다)", () => {
   for (const a of [{ ok: false as const, reason: "AI 호출 오류(500) (2번 시도)" }, undefined]) {
     const r = buildArticle(cand, { ok: true, text: BODY }, a);
     assert.ok(!r.drop);
     if (r.drop) return;
-    assert.deepEqual([r.article.stance, r.article.basis], ["판단 보류", "분석 실패"]);
+    assert.deepEqual([r.article.stance, r.article.basis], ["중립", "분석 실패"]);
     assert.ok(r.article.warnings.some((w) => w.startsWith("AI 분석")));
     assert.ok(!r.article.warnings.join(" ").includes("호출 오류(500)"), "AI 오류 원문이 화면 경고에 들어가면 안 된다");
   }

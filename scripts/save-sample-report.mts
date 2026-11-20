@@ -82,7 +82,7 @@ console.log(`보관함       : ${repo.storeKind} (${path.relative(process.cwd(),
 console.log(`저장 → 읽기  : ${same ? "✔ 저장한 내용과 똑같이 읽힘" : "✖ 내용이 달라짐"}`);
 console.log(`상태         : ${back.value.status}`);
 const c = back.value.counts;
-console.log(`숫자 카드    : 관련 보도 ${c.related} / 긍정 ${c.positive} / 부정 ${c.negative} / 판단 보류 ${c.hold} / (확인 안 된 기사 ${c.unverified})`);
+console.log(`숫자 카드    : 관련 보도 ${c.related} / 긍정 ${c.positive} / 부정 ${c.negative} / 중립 ${c.hold} / (확인 안 된 기사 ${c.unverified})`);
 console.log(`기사 ${back.value.articles.length}건, 수집 실패 ${back.value.failures.length}건`);
 console.log(`저장된 날짜  : ${(await repo.listReportDates()).join(", ")}`);
 for (const a of back.value.articles) {

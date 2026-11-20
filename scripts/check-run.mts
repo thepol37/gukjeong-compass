@@ -55,7 +55,7 @@ const candidate = (i: number, over: Partial<ArticleCandidate> = {}): ArticleCand
 });
 const okAnalysis = (): ArticleAnalysis => ({
   taskNos: [84],
-  stance: "판단 보류",
+  stance: "중립",
   summary: "정은경 장관이 제주도를 찾아 지역 간담회를 열었다.",
   reason: "복지부가 간담회를 개최해 필수의료 안전망 강화를 논의했다고 보도했다.",
   response: "",
@@ -82,7 +82,7 @@ function makeDeps(repo: ReportRepository, n: number, over: Partial<RunDeps> = {}
         date,
         candidates: Array.from({ length: n }, (_, i) => candidate(i + 1)),
         failures: [],
-        stats: { tasksSearched: 123, tasksWithArticles: 1, rawCount: n, sameDayCount: n, keywordMatchCount: n, candidateCount: n, durationMs: 1 },
+        stats: { tasksSearched: 123, tasksWithArticles: 1, rawCount: n, sameDayCount: n, keywordMatchCount: n, candidateCount: n, subItemOnlyCount: 0, googleResolved: 0, googleTried: 0, durationMs: 1 },
         ...collectOver,
       };
     },
@@ -339,7 +339,7 @@ await check("링크가 쓸 수 없는 기사는 목록에서 빠진다", () =>
         date,
         candidates: [candidate(1), candidate(2, { url: "javascript:alert(1)" })],
         failures: [],
-        stats: { tasksSearched: 1, tasksWithArticles: 1, rawCount: 2, sameDayCount: 2, keywordMatchCount: 2, candidateCount: 2, durationMs: 1 },
+        stats: { tasksSearched: 1, tasksWithArticles: 1, rawCount: 2, sameDayCount: 2, keywordMatchCount: 2, candidateCount: 2, subItemOnlyCount: 0, googleResolved: 0, googleTried: 0, durationMs: 1 },
       }),
     });
     const out = await runUntilBudget(deps, { date: DATE, budgetMs: 1_000_000 });

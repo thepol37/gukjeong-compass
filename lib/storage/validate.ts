@@ -11,7 +11,7 @@ export const SCHEMA_VERSION = 1;
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-const STANCES: readonly Stance[] = ["긍정", "부정", "판단 보류", "관련 없음"];
+const STANCES: readonly Stance[] = ["긍정", "부정", "중립", "관련 없음"];
 const BASES: readonly ArticleBasis[] = ["본문", "본문 확인 안 됨", "분석 실패"];
 const STATUSES: readonly ReportStatus[] = ["진행 중", "완료", "일부 실패"];
 const STAGES: readonly RunProgress["stage"][] = ["수집", "분석", "완료"];
@@ -62,6 +62,25 @@ function listProblem(list: unknown, name: string, check: (v: unknown, at: string
 const failureProblem = (v: unknown, at: string): string | null =>
   isObj(v) && Number.isInteger(v.taskNo) && isStr(v.reason) ? null : `${at}: { taskNo, reason } 모양이 아님`;
 
+/**
+ * 예전에 저장한 판정 이름을 지금 이름으로 바꾼다. (2026-11-20 "판단 보류" → "중립"으로 이름을 바꿈)
+ * 이미 저장된 보고서·진행 상태도 그대로 읽을 수 있게 한다.
+ */
+const LEGACY_STANCE: Record<string, Stance> = { "판단 보류": "중립" };
+const JOSA: Record<string, string> = { 로: "으로", 를: "을", 가: "이", 는: "은", 와: "과" };
+/** AI 가 쓴 판단 이유 글 속의 "판단 보류(로/를/…)"도 "중립(으로/을/…)"으로 바꾼다. */
+const renameInText = (text: string) =>
+  text.replace(/판단 보류(['"’”]?)(로|를|가|는|와)(?![가-힣])/g, (_m, q: string, j: string) => `중립${q}${JOSA[j]}`).replace(/판단 보류/g, "중립");
+function upgradeArticles(list: unknown): void {
+  if (!Array.isArray(list)) return;
+  for (const a of list) {
+    if (!isObj(a)) continue;
+    if (typeof a.stance === "string" && LEGACY_STANCE[a.stance]) a.stance = LEGACY_STANCE[a.stance];
+    for (const key of ["reason", "response"] as const) if (typeof a[key] === "string") a[key] = renameInText(a[key] as string);
+    if (Array.isArray(a.warnings)) a.warnings = a.warnings.map((w) => (typeof w === "string" ? renameInText(w) : w));
+  }
+}
+
 /** 저장된 글에서 버전 칸을 떼어 낸다. 버전이 다르면 이유를 돌려준다. */
 function unwrap(raw: unknown): { ok: true; body: Record<string, unknown> } | { ok: false; reason: string } {
   if (!isObj(raw)) return { ok: false, reason: "최상위가 객체가 아님" };
@@ -76,6 +95,7 @@ export function parseReport(raw: unknown): Parsed<DailyReport> {
   const u = unwrap(raw);
   if (!u.ok) return u;
   const r = u.body;
+  upgradeArticles(r.articles);
   if (!isStr(r.date) || !isValidDate(r.date)) return { ok: false, reason: "date: YYYY-MM-DD 날짜가 아님" };
   if (!STATUSES.includes(r.status as ReportStatus)) return { ok: false, reason: "status: 알 수 없는 상태" };
   if (!isTime(r.startedAt)) return { ok: false, reason: "startedAt: 시각이 아님" };
@@ -95,6 +115,7 @@ export function parseProgress(raw: unknown): Parsed<RunProgress> {
   const u = unwrap(raw);
   if (!u.ok) return u;
   const r = u.body;
+  upgradeArticles(r.articles);
   if (!isStr(r.date) || !isValidDate(r.date)) return { ok: false, reason: "date: YYYY-MM-DD 날짜가 아님" };
   if (!STAGES.includes(r.stage as RunProgress["stage"])) return { ok: false, reason: "stage: 알 수 없는 단계" };
   if (!isTime(r.startedAt) || !isTime(r.updatedAt)) return { ok: false, reason: "startedAt/updatedAt: 시각이 아님" };

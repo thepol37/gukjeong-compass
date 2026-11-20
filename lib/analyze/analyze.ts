@@ -1,7 +1,7 @@
 // Design Ref: §2.2 ③ AI 분석 — 원문에서 읽은 기사 본문을 OpenAI 에 보내
-//   (1) 후보 국정과제와의 관련성(번호), (2) 긍정/부정/판단 보류, (3) 이유, (4) 요약, (5) 부정 보도의 대응 방향
+//   (1) 후보 국정과제와의 관련성(번호), (2) 긍정/부정/중립, (3) 이유, (4) 요약, (5) 부정 보도의 대응 방향
 // 을 받아 정리한다.
-// Plan SC: SC-2 연결 정확도 95% — 후보 과제 안에서만 고르게 하고, 애매하면 "판단 보류"로 두게 한다.
+// Plan SC: SC-2 연결 정확도 95% — 후보 과제 안에서만 고르게 하고, 애매하면 "중립"으로 두게 한다.
 //
 // 이 파일이 하는 일은 "AI 호출과 답변 정리"까지다. 요약 속 숫자·단어가 기사에 있는지 같은
 // 깊은 검사는 작업 6(규칙 검사)에서 한다. 여기서 받은 quotes(근거 문장)가 그 검사에 쓰인다.
@@ -22,7 +22,7 @@ export const DEFAULT_MODEL = "gpt-5-mini";
 export const MIN_BODY_FOR_ANALYSIS = 100;
 const MAX_ATTEMPTS = 2;
 const RETRY_WAIT_MS = 1000;
-const STANCES: readonly Stance[] = ["긍정", "부정", "판단 보류", "관련 없음"];
+const STANCES: readonly Stance[] = ["긍정", "부정", "중립", "관련 없음"];
 
 /** AI 에 보내는 요청과 돌려받는 답 (시험할 때 가짜 AI 로 바꿔 끼울 수 있게 분리) */
 export interface CompleteRequest {
@@ -136,8 +136,8 @@ export function cleanAnalysis(raw: unknown, candidateTaskNos: number[]): { ok: t
     .sort((a, b) => a - b);
   if (rawNos.length > taskNos.length) warnings.push("후보에 없는 국정과제 번호를 버렸습니다.");
 
-  const stance: Stance = STANCES.includes(r.stance as Stance) ? (r.stance as Stance) : "판단 보류";
-  if (!STANCES.includes(r.stance as Stance)) warnings.push("AI가 알 수 없는 판정을 줘서 '판단 보류'로 바꿨습니다.");
+  const stance: Stance = STANCES.includes(r.stance as Stance) ? (r.stance as Stance) : "중립";
+  if (!STANCES.includes(r.stance as Stance)) warnings.push("AI가 알 수 없는 판정을 줘서 '중립'으로 바꿨습니다.");
 
   // 번호가 없거나 AI 가 스스로 "관련 없음"이라 했으면, 관련 없음으로 정리한다.
   if (taskNos.length === 0 || stance === "관련 없음") {
