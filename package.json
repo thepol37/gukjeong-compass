@@ -9,7 +9,11 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "@vercel/blob": "2.4.0",
+    "linkedom": "^0.18.15",
     "next": "16.4.6",
+    "openai": "^7.62.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
