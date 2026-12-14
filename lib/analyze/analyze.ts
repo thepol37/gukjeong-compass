@@ -16,8 +16,27 @@ import { taskByNo as defaultTaskByNo } from "../tasks";
 import type { ArticleAnalysis, NationalTask, Stance } from "../types";
 import { ANALYSIS_SCHEMA, buildUserPrompt, SYSTEM_PROMPT } from "./prompt";
 
-/** .env 에 OPENAI_MODEL 이 없을 때 쓰는 모델 (PLAN.md: gpt-5-mini 로 시작, 정확도를 재 보고 필요하면 gpt-5) */
-export const DEFAULT_MODEL = "gpt-5-mini";
+/**
+ * .env 에 OPENAI_MODEL 이 없을 때 쓰는 모델.
+ * 처음엔 gpt-5-mini 였으나 2026-12-12 무렵 OpenAI 가 지원을 끝내 모든 분석이 실패했다. 그래서 gpt-5.4-mini 로 바꿨다.
+ */
+export const DEFAULT_MODEL = "gpt-5.4-mini";
+
+/**
+ * 쓰려던 모델이 지원 종료·삭제돼 "모델을 찾을 수 없음"이 나오면 차례로 바꿔 쓰는 예비 모델.
+ * (모델이 또 종료돼도 새벽 실행이 멈추지 않게 하기 위한 장치. 바꿔 쓴 사실은 서버 기록과 결과의 model 칸에 남는다)
+ * OPENAI_FALLBACK_MODELS(쉼표로 구분)로 바꿀 수 있다.
+ */
+export const DEFAULT_FALLBACK_MODELS = ["gpt-5.4-mini", "gpt-5.5", "gpt-5.4"];
+
+/** 이번 서버 실행 동안 "없음"으로 확인된 모델. 다음 기사부터는 바로 건너뛴다. */
+const unavailableModels = new Set<string>();
+
+export function fallbackModelsFromEnv(env: Record<string, string | undefined> = process.env): string[] {
+  const list = env.OPENAI_FALLBACK_MODELS?.split(",").map((m) => m.trim()).filter(Boolean);
+  return list?.length ? list : DEFAULT_FALLBACK_MODELS;
+}
+
 /** 본문이 이보다 짧으면 분석하지 않는다 */
 export const MIN_BODY_FOR_ANALYSIS = 100;
 const MAX_ATTEMPTS = 2;
@@ -33,6 +52,8 @@ export interface CompleteRequest {
 }
 export interface CompleteResponse {
   text: string;
+  /** 실제로 답한 모델 (예비 모델로 바꿔 쓴 경우 그 이름) */
+  model?: string;
   inputTokens?: number;
   outputTokens?: number;
 }
@@ -40,6 +61,8 @@ export type CompleteFn = (req: CompleteRequest) => Promise<CompleteResponse>;
 
 /** 다시 시도해도 소용없는 오류 (키가 틀림, 모델 이름이 없음 등) */
 export class FatalAiError extends Error {}
+/** 모델이 없거나 지원 종료됐다는 오류 (예비 모델로 바꿔 다시 부른다) */
+class ModelGoneError extends FatalAiError {}
 
 export function openAiKeyFromEnv(env: Record<string, string | undefined> = process.env): string | null {
   return env.OPENAI_API_KEY?.trim() || null;
@@ -49,8 +72,33 @@ export function modelFromEnv(env: Record<string, string | undefined> = process.e
   return env.OPENAI_MODEL?.trim() || DEFAULT_MODEL;
 }
 
-/** OpenAI 로 실제 호출하는 함수를 만든다. */
-export function createOpenAiComplete(apiKey: string): CompleteFn {
+/**
+ * OpenAI 로 실제 호출하는 함수를 만든다.
+ * 요청한 모델이 없으면(지원 종료 등) 예비 모델로 차례로 바꿔 다시 부른다.
+ */
+export function createOpenAiComplete(apiKey: string, fallbacks: string[] = fallbackModelsFromEnv()): CompleteFn {
+  const once = createSingleModelComplete(apiKey);
+  return async (req) => {
+    const models = Array.from(new Set([req.model, ...fallbacks])).filter((m) => !unavailableModels.has(m));
+    let last: unknown = new FatalAiError(`쓸 수 있는 모델이 없음: ${[req.model, ...fallbacks].join(", ")}`);
+    for (const model of models) {
+      try {
+        const res = await once({ ...req, model });
+        if (model !== req.model) console.warn(`[AI] 모델 ${req.model} 을(를) 쓸 수 없어 ${model} 로 분석함`);
+        return { ...res, model };
+      } catch (e) {
+        if (!(e instanceof ModelGoneError)) throw e;
+        unavailableModels.add(model);
+        console.error(`[AI] ${e.message} → 예비 모델로 바꿈`);
+        last = e;
+      }
+    }
+    throw last;
+  };
+}
+
+/** 모델 하나로만 OpenAI 를 부른다. */
+function createSingleModelComplete(apiKey: string): CompleteFn {
   const client = new OpenAI({ apiKey, timeout: 90_000, maxRetries: 0 }); // 재시도는 아래 analyzeArticle 에서 직접 한다
   return async (req) => {
     // gpt-5·o 계열은 '생각하는 모델'이라 생각 분량(reasoning_effort)을 정할 수 있고, temperature 는 못 쓴다.
@@ -83,7 +131,7 @@ export function createOpenAiComplete(apiKey: string): CompleteFn {
         // 키·권한·요청 모양 문제는 다시 해 봐야 같다. (오류 문구에 키 값은 넣지 않는다)
         if (status === 401) throw new FatalAiError("OPENAI_API_KEY 가 올바르지 않음(401)");
         if (status === 403) throw new FatalAiError("OpenAI 사용 권한 없음(403)");
-        if (status === 404) throw new FatalAiError(`모델을 찾을 수 없음: ${req.model}`);
+        if (status === 404 || e.code === "model_not_found") throw new ModelGoneError(`모델을 찾을 수 없음(지원 종료 가능): ${req.model}`);
         if (status === 400) throw new FatalAiError(`AI 요청 형식 오류(400): ${e.message.slice(0, 120)}`);
         throw new Error(`AI 호출 오류(${status ?? "연결 실패"})`);
       }
@@ -106,7 +154,7 @@ export interface AnalyzeOptions {
   taskByNo?: ReadonlyMap<number, NationalTask>;
   /** AI 호출 함수. 생략하면 OPENAI_API_KEY 로 OpenAI 를 부른다 */
   complete?: CompleteFn;
-  /** 모델 이름. 생략하면 OPENAI_MODEL 또는 gpt-5-mini */
+  /** 모델 이름. 생략하면 OPENAI_MODEL 또는 DEFAULT_MODEL */
   model?: string;
   /** 재시도 사이에 쉬는 시간(밀리초) */
   retryWaitMs?: number;
@@ -217,7 +265,7 @@ export async function analyzeArticle(input: AnalyzeInput, opt: AnalyzeOptions = 
       }
       return {
         ok: true,
-        result: { ...cleaned.value, model, usage: { inputTokens, outputTokens } },
+        result: { ...cleaned.value, model: res.model ?? model, usage: { inputTokens, outputTokens } },
       };
     } catch (e) {
       if (e instanceof FatalAiError) return { ok: false, reason: e.message };

@@ -41,7 +41,8 @@ const BODY = [
   "제주도는 지난해 10월부터 65세 이상 노인을 대상으로 건강주치의 사업을 시행하고 있다.",
 ].join(" ");
 
-const DATE = "2026-11-20";
+// 시험 날짜는 오늘(한국 시간)로 한다. 고정 날짜를 쓰면 21일 뒤부터 보관 기간 정리(pruneReports)가 시험 보고서를 지워 버린다.
+const DATE = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 const candidate = (i: number, over: Partial<ArticleCandidate> = {}): ArticleCandidate => ({
   id: `id${i}`,
   title: `기사 ${i}`,

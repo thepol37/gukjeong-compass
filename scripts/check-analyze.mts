@@ -197,9 +197,9 @@ await check("OPENAI_API_KEY 가 없으면 AI 를 부르지 않고 이유를 알�
     if (saved !== undefined) process.env.OPENAI_API_KEY = saved;
   }
 });
-await check("모델·키 이름은 OPENAI_MODEL / OPENAI_API_KEY 이고, 기본 모델은 gpt-5-mini 다", () => {
-  assert.equal(DEFAULT_MODEL, "gpt-5-mini");
-  assert.equal(modelFromEnv({}), "gpt-5-mini");
+await check("모델·키 이름은 OPENAI_MODEL / OPENAI_API_KEY 이고, 기본 모델은 gpt-5.4-mini 다 (gpt-5-mini 는 지원 종료)", () => {
+  assert.equal(DEFAULT_MODEL, "gpt-5.4-mini");
+  assert.equal(modelFromEnv({}), "gpt-5.4-mini");
   assert.equal(modelFromEnv({ OPENAI_MODEL: " gpt-5 " }), "gpt-5");
   assert.equal(openAiKeyFromEnv({}), null);
   assert.equal(openAiKeyFromEnv({ OPENAI_API_KEY: " k " }), "k");
@@ -255,12 +255,34 @@ await check("gpt-4o 계열: temperature 0 을 보내고 reasoning_effort 는 보
     m.restore();
   }
 });
+await check("모델이 지원 종료(404 model_not_found)되면 예비 모델로 바꿔 다시 부르고, 결과에 실제 모델 이름을 남긴다", async () => {
+  const realFetch = globalThis.fetch;
+  const asked: string[] = [];
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const model = JSON.parse(String(init?.body ?? "{}")).model as string;
+    asked.push(model);
+    if (model === "old-model") {
+      return new Response(JSON.stringify({ error: { message: "The model `old-model` has been deprecated", type: "invalid_request_error", code: "model_not_found" } }), { status: 404, headers: { "content-type": "application/json" } });
+    }
+    return new Response(JSON.stringify(completion("{}")), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const complete = createOpenAiComplete("sk-test-key", ["new-model"]);
+    const out = await complete(req("old-model"));
+    assert.equal(out.model, "new-model");
+    assert.deepEqual(asked, ["old-model", "new-model"]);
+    await complete(req("old-model"));
+    assert.deepEqual(asked, ["old-model", "new-model", "new-model"], "한 번 없다고 확인된 모델은 다시 부르지 않는다");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
 await check("401·404·400 은 치명적 오류, 429·500 은 일시적 오류이고, 오류 문구에 키 값이 없다", async () => {
   for (const [status, fatal] of [[401, true], [404, true], [400, true], [429, false], [500, false]] as const) {
     const m = mockOpenAi(status, { error: { message: "에러 sk-test-key-secret 포함", type: "x", code: "x" } });
     try {
       await assert.rejects(
-        () => createOpenAiComplete("sk-test-key-secret")(req("gpt-5-mini")),
+        () => createOpenAiComplete("sk-test-key-secret", [])(req(`test-model-${status}`)),
         (e: Error) => {
           assert.equal(e instanceof FatalAiError, fatal, `${status}`);
           if (status !== 400) assert.ok(!e.message.includes("sk-test-key-secret"), `${status} 문구에 키가 들어 있음`);

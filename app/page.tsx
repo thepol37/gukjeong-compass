@@ -38,6 +38,26 @@ function Notice({ title, children }: { title: string; children: React.ReactNode 
   );
 }
 
+/**
+ * AI 분석이 크게 실패한 날은 화면에 분명히 알린다. (2026-12-12~14 에 AI 모델 지원 종료로 모든 분석이 실패했는데
+ * 화면에는 "관련 보도 0"만 보여 원인을 알 수 없었다)
+ * 본문을 읽은 기사 중 분석 실패가 30% 이상이고 5건 이상이면 경고한다.
+ */
+function AnalysisHealth({ report }: { report: DailyReport }) {
+  const tried = report.articles.filter((a) => a.basis !== "본문 확인 안 됨").length;
+  const failed = report.articles.filter((a) => a.basis === "분석 실패").length;
+  if (failed < 5 || failed / Math.max(1, tried) < 0.3) return null;
+  return (
+    <div role="alert" className="mt-4 border-l-[3px] border-accent bg-wash py-3 pr-3 pl-3 text-sm">
+      <p className="font-bold text-accent">AI 분석이 대부분 실패했습니다</p>
+      <p className="mt-1 text-muted">
+        본문을 읽은 기사 {tried.toLocaleString("ko-KR")}건 중 {failed.toLocaleString("ko-KR")}건을 AI 가 분석하지 못해 숫자가 실제보다 적게 보입니다. 관리자가
+        서버 기록(AI 키·모델·사용 한도)을 확인한 뒤 이 날짜를 다시 실행해야 합니다.
+      </p>
+    </div>
+  );
+}
+
 /** 새벽 실행이 처리 중일 때: 어디까지 했는지 보여 준다. 시각은 한국 시간. */
 function Running({ progress: p }: { progress: RunProgress }) {
   const kst = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600 * 1000).toISOString().slice(11, 16);
@@ -91,6 +111,7 @@ async function ReportView({ searchParams }: { searchParams: PageProps<"/">["sear
       <>
         <ReportHeader date={date} report={report} />
         <StatCards counts={report.counts} />
+        <AnalysisHealth report={report} />
         {report.failures.length > 0 && (
           <p className="mt-3 text-xs text-accent">
             일부 국정과제({report.failures.length}개)는 검색에 실패해 이 보고서에 빠졌을 수 있습니다.
